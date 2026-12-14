@@ -1,5 +1,5 @@
 import transporter from "../config/nodemailer.js";
-import { EMAIL_ACCOUNT } from "../config/.env.js";
+import { EMAIL_ACCOUNT } from "../config/env.js";
 
 export const sendEmailRemainder = async ({ to, type, subscription }) => {
     if (!to || !type) throw new Error("Missing required Email parameters");

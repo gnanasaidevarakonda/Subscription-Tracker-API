@@ -4,7 +4,7 @@ import cookieParser from "cookie-parser";
 import helmet from "helmet";
 
 //local files import
-import { PORT } from "./config/.env.js"
+import { PORT } from "./config/env.js"
 import authRouter from "./routes/auth.router.js";
 import userRouter from "./routes/user.router.js";
 import subscriptionRouter from "./routes/subscription.router.js";
