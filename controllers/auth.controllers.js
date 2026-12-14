@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 
 import User from "../models/user.model.js";
 import { validatePassword } from "../models/global.validator.js";
-import { JWT_EXPIRES_IN, JWT_SECRET, ADMIN_kEY } from "../config/.env.js";
+import { JWT_ACCESS_EXPIRES_IN, JWT_SECRET } from "../config/env.js";
 
 
 
@@ -12,14 +12,10 @@ export const signUp = async (req, res, next) => {
     const session = await mongoose.startSession();
     session.startTransaction();
     try {
-        const { name, password, email, adminSecret } = req.body;
+        const { name, password, email } = req.body;
         let role = "user";
 
 
-        //If Secret Key Matches Make them admin..
-        if (adminSecret && adminSecret === ADMIN_kEY) {
-            role = "admin";
-        }
 
         //check is user is alredy existed.
         const existingUser = await User.findOne({ email });
@@ -46,7 +42,7 @@ export const signUp = async (req, res, next) => {
         const newUser = await User.create([{ name, email, password: hashedPassword, role }], { session });
 
         //creating jsonwebtoken for user.
-        const token = jwt.sign({ userId: newUser[0]._id }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+        const token = jwt.sign({ userId: newUser[0]._id }, JWT_SECRET, { expiresIn: JWT_ACCESS_EXPIRES_IN });
 
         await session.commitTransaction();
         session.endSession();
@@ -98,7 +94,7 @@ export const signIn = async (req, res, next) => {
 
         }
 
-        const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+        const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: JWT_ACCESS_EXPIRES_IN });
 
         res.status(200).json({
             success: true,

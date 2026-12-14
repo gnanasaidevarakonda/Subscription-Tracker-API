@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { EMAIL_ACCOUNT, EMAIL_PASSWORD } from "./.env.js";
+import { EMAIL_ACCOUNT, EMAIL_PASSWORD } from "./env.js";
 
 const transporter = nodemailer.createTransport({
     service: "gmail",
