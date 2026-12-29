@@ -8,6 +8,7 @@ const envSchema = z
         NODE_ENV: z
             .enum(["development", "staging", "production", "test"])
             .default("development"),
+        LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
         PORT: z.coerce.number().int().min(1).max(65535).default(5400),
         DB_URI: z.string().trim().min(1, "DB_URI is required"),
         JWT_SECRET: z
@@ -67,6 +68,7 @@ export const env = Object.freeze(parsed.data);
 
 export const {
     NODE_ENV,
+    LOG_LEVEL,
     PORT,
     DB_URI,
     JWT_SECRET,
