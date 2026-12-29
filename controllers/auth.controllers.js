@@ -1,4 +1,3 @@
-import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 
@@ -6,16 +5,16 @@ import User from "../models/user.model.js";
 import { validatePassword } from "../models/global.validator.js";
 import { JWT_ACCESS_EXPIRES_IN, JWT_SECRET } from "../config/env.js";
 
-
-
 export const signUp = async (req, res, next) => {
-    const session = await mongoose.startSession();
-    session.startTransaction();
     try {
         const { name, password, email } = req.body;
-        let role = "user";
+        const role = "user";
 
-
+        if (!name || !email || !password) {
+            const error = new Error("Please provide name, email and password.");
+            error.statusCode = 400;
+            throw error;
+        }
 
         //check is user is alredy existed.
         const existingUser = await User.findOne({ email });
@@ -32,36 +31,32 @@ export const signUp = async (req, res, next) => {
             throw error;
         }
 
-
-
         //Hashing Password
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
 
-        //creating user.
-        const newUser = await User.create([{ name, email, password: hashedPassword, role }], { session });
+        //creating user (single-document write is atomic; unique email index prevents duplicates).
+        const newUser = await User.create({ name, email, password: hashedPassword, role });
 
         //creating jsonwebtoken for user.
-        const token = jwt.sign({ userId: newUser[0]._id }, JWT_SECRET, { expiresIn: JWT_ACCESS_EXPIRES_IN });
-
-        await session.commitTransaction();
-        session.endSession();
-
+        const token = jwt.sign({ userId: newUser._id }, JWT_SECRET, { expiresIn: JWT_ACCESS_EXPIRES_IN });
 
         res.status(201).json({
             success: true,
             message: "user created succesfully",
             data: {
                 token,
-                user: newUser[0],
+                user: {
+                    _id: newUser._id,
+                    name: newUser.name,
+                    email: newUser.email,
+                    role: newUser.role,
+                },
             }
-        })
+        });
     } catch (error) {
-        await session.abortTransaction();
-        session.endSession();
         next(error);
     }
-
 };
 export const signIn = async (req, res, next) => {
     try {

@@ -1,8 +1,8 @@
 {
     "info": {
-        "name": "Subscription Tracker API (Production Suite)",
+        "name": "Subscription Tracker API (v1 Main Suite)",
         "_postman_id": "subscription-tracker-api-v1",
-        "description": "# Subscription Tracker REST API\n\nProduction-ready test collection for the **Subscription Tracker API** with automated dynamic token chaining, response assertions, and full CRUD workflows.\n\n### Key Highlights:\n- **Native Collection-Level Auth**: No manual authorization headers needed; tokens are handled by Postman's auth engine.\n- **Automated Token Extraction**: Sign Up and Sign In automatically populate `{{authToken}}` and `{{userId}}`.\n- **One-Click Regression Runner**: You can run the entire collection sequentially via the Collection Runner or Newman CLI.",
+        "description": "# Subscription Tracker REST API\n\nComplete test collection covering all 16 active endpoints on `main`, with dynamic credential chaining, fresh renewal dates, and sequential cleanup.\n\n### Notes:\n- **Native Bearer Auth**: Collection-level `{{authToken}}` is populated automatically by `Sign Up` / `Sign In`.\n- **Admin Endpoints (`GET /users`, `GET /subscriptions`)**: Set `adminToken` in the environment to verify `200 OK`; otherwise tests verify `403 Forbidden` for standard users.",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
     },
     "auth": {
@@ -17,12 +17,67 @@
     },
     "item": [
         {
+            "name": "00 - Root",
+            "description": "API entry-point verification.",
+            "item": [
+                {
+                    "name": "API Root Welcome",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status code is 200 OK', function () {",
+                                    "    pm.response.to.have.status(200);",
+                                    "});",
+                                    "pm.test('Welcome message returned', function () {",
+                                    "    pm.expect(pm.response.text()).to.include('Welcome');",
+                                    "});"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{rootUrl}}/",
+                            "host": [
+                                "{{rootUrl}}"
+                            ],
+                            "path": [
+                                ""
+                            ]
+                        },
+                        "description": "Verifies the Express server is reachable at `/`."
+                    }
+                }
+            ]
+        },
+        {
             "name": "01 - Authentication",
-            "description": "Endpoints for user registration, session management, and JWT token issuance.",
+            "description": "User registration and JWT login.",
             "item": [
                 {
                     "name": "Sign Up",
                     "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "exec": [
+                                    "var email = 'engineer_' + Date.now() + '@example.com';",
+                                    "pm.environment.set('userEmail', email);",
+                                    "if (!pm.environment.get('userPassword')) {",
+                                    "    pm.environment.set('userPassword', 'SecurePass@2026');",
+                                    "}"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        },
                         {
                             "listen": "test",
                             "script": {
@@ -51,7 +106,7 @@
                         "header": [],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"name\": \"Senior Developer\",\n  \"email\": \"engineer_{{$timestamp}}@example.com\",\n  \"password\": \"SecurePass@2026\"\n}",
+                            "raw": "{\n  \"name\": \"Senior Developer\",\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -68,7 +123,7 @@
                                 "sign-up"
                             ]
                         },
-                        "description": "### Create New User Account\nRegisters a new user and generates a signed JWT access token.\n\n#### Body Parameters:\n| Field | Type | Required | Description |\n|---|---|---|---|\n| `name` | String | Yes | User display name (2-50 chars) |\n| `email` | String | Yes | Unique valid email address |\n| `password` | String | Yes | Password matching security criteria |\n| `adminSecret` | String | No | Pass secret key to grant admin privileges |\n\n#### Success Response (201 Created):\n```json\n{\n  \"success\": true,\n  \"message\": \"user created succesfully\",\n  \"data\": {\n    \"token\": \"<jwt_token>\",\n    \"user\": { \"_id\": \"...\", \"name\": \"...\", \"email\": \"...\", \"role\": \"user\" }\n  }\n}\n```"
+                        "description": "### Create New User Account\nRegisters a new user (`role: \"user\"`) and issues a JWT access token."
                     }
                 },
                 {
@@ -81,11 +136,13 @@
                                     "pm.test('Status code is 200 OK', function () {",
                                     "    pm.response.to.have.status(200);",
                                     "});",
-                                    "pm.test('Auth token captured and updated', function () {",
+                                    "pm.test('Auth token and userId captured', function () {",
                                     "    var res = pm.response.json();",
                                     "    pm.expect(res.success).to.be.true;",
                                     "    pm.expect(res.data.token).to.be.a('string');",
+                                    "    pm.expect(res.data.user._id).to.be.a('string');",
                                     "    pm.environment.set('authToken', res.data.token);",
+                                    "    pm.environment.set('userId', res.data.user._id);",
                                     "});"
                                 ],
                                 "type": "text/javascript"
@@ -100,7 +157,7 @@
                         "header": [],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"email\": \"engineer_test@example.com\",\n  \"password\": \"SecurePass@2026\"\n}",
+                            "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -117,48 +174,14 @@
                                 "sign-in"
                             ]
                         },
-                        "description": "### User Authentication\nValidates credentials and issues an active JWT session token."
-                    }
-                },
-                {
-                    "name": "Sign Out",
-                    "event": [
-                        {
-                            "listen": "test",
-                            "script": {
-                                "exec": [
-                                    "pm.test('Status code is 200 OK', function () {",
-                                    "    pm.response.to.have.status(200);",
-                                    "});"
-                                ],
-                                "type": "text/javascript"
-                            }
-                        }
-                    ],
-                    "request": {
-                        "auth": {
-                            "type": "noauth"
-                        },
-                        "method": "POST",
-                        "header": [],
-                        "url": {
-                            "raw": "{{baseUrl}}/auth/sign-out",
-                            "host": [
-                                "{{baseUrl}}"
-                            ],
-                            "path": [
-                                "auth",
-                                "sign-out"
-                            ]
-                        },
-                        "description": "### Terminate User Session\nClears cookies and closes active session."
+                        "description": "### User Authentication\nValidates credentials for `{{userEmail}}` and updates `{{authToken}}` and `{{userId}}`."
                     }
                 }
             ]
         },
         {
             "name": "02 - Users",
-            "description": "User profile management and administrative user queries.",
+            "description": "User profile management and admin user listing.",
             "item": [
                 {
                     "name": "Get User Profile By ID",
@@ -192,23 +215,42 @@
                                 "{{userId}}"
                             ]
                         },
-                        "description": "### Retrieve User Details\nFetches profile data for the specified user ID.\n\n**Authentication**: Requires Bearer Token."
+                        "description": "### Retrieve User Details\nFetches profile data for `{{userId}}` (allowed for owner or admin)."
                     }
                 },
                 {
-                    "name": "Get All Users",
+                    "name": "Get All Users (Admin Only)",
                     "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "exec": [
+                                    "var adminToken = pm.environment.get('adminToken');",
+                                    "if (adminToken) {",
+                                    "    pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + adminToken });",
+                                    "}"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        },
                         {
                             "listen": "test",
                             "script": {
                                 "exec": [
-                                    "pm.test('Status code is 200 OK', function () {",
-                                    "    pm.response.to.have.status(200);",
-                                    "});",
-                                    "pm.test('Returns an array of users', function () {",
-                                    "    var res = pm.response.json();",
-                                    "    pm.expect(res.data).to.be.an('array');",
-                                    "});"
+                                    "var hasAdmin = Boolean(pm.environment.get('adminToken'));",
+                                    "if (hasAdmin) {",
+                                    "    pm.test('Admin receives 200 OK and user array', function () {",
+                                    "        pm.response.to.have.status(200);",
+                                    "        var res = pm.response.json();",
+                                    "        pm.expect(res.data).to.be.an('array');",
+                                    "    });",
+                                    "} else {",
+                                    "    pm.test('Standard user receives 403 Forbidden', function () {",
+                                    "        pm.response.to.have.status(403);",
+                                    "        var res = pm.response.json();",
+                                    "        pm.expect(res.success).to.be.false;",
+                                    "    });",
+                                    "}"
                                 ],
                                 "type": "text/javascript"
                             }
@@ -226,7 +268,7 @@
                                 "users"
                             ]
                         },
-                        "description": "### List All Users\nReturns all registered platform users."
+                        "description": "### List All Users (Admin Only)\nReturns `200` when `adminToken` is set, or `403 Forbidden` for standard users."
                     }
                 },
                 {
@@ -238,6 +280,10 @@
                                 "exec": [
                                     "pm.test('Status code is 200 OK', function () {",
                                     "    pm.response.to.have.status(200);",
+                                    "});",
+                                    "pm.test('Name updated', function () {",
+                                    "    var res = pm.response.json();",
+                                    "    pm.expect(res.data.name).to.eql('Lead Engineer Updated');",
                                     "});"
                                 ],
                                 "type": "text/javascript"
@@ -266,18 +312,29 @@
                                 "{{userId}}"
                             ]
                         },
-                        "description": "### Update User Profile\nModifies editable fields on a user record."
+                        "description": "### Update User Profile\nUpdates `name` on `{{userId}}` (letters, spaces, hyphens, apostrophes only)."
                     }
                 }
             ]
         },
         {
             "name": "03 - Subscriptions",
-            "description": "Complete lifecycle management for recurring subscriptions.",
+            "description": "Complete CRUD and lifecycle endpoints for recurring subscriptions.",
             "item": [
                 {
                     "name": "Create Subscription",
                     "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "exec": [
+                                    "// Set startDate 2 days ago so weekly renewal is 5 days ahead (active + upcoming)",
+                                    "var twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();",
+                                    "pm.environment.set('recentStartDate', twoDaysAgo);"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        },
                         {
                             "listen": "test",
                             "script": {
@@ -285,9 +342,10 @@
                                     "pm.test('Status code is 201 Created', function () {",
                                     "    pm.response.to.have.status(201);",
                                     "});",
-                                    "pm.test('Captures created subscription ID', function () {",
+                                    "pm.test('Captures active subscription ID', function () {",
                                     "    var res = pm.response.json();",
                                     "    pm.expect(res.data._id).to.be.a('string');",
+                                    "    pm.expect(res.data.status).to.eql('active');",
                                     "    pm.environment.set('subscriptionId', res.data._id);",
                                     "});"
                                 ],
@@ -300,7 +358,7 @@
                         "header": [],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"name\": \"GitHub Copilot Enterprise\",\n  \"price\": 1999,\n  \"currency\": \"INR\",\n  \"frequency\": \"monthly\",\n  \"category\": \"Productivity\",\n  \"paymentMethod\": \"Credit Card\",\n  \"startDate\": \"2026-10-12T00:00:00.000Z\"\n}",
+                            "raw": "{\n  \"name\": \"GitHub Copilot Enterprise\",\n  \"price\": 1999,\n  \"currency\": \"INR\",\n  \"frequency\": \"weekly\",\n  \"category\": \"Productivity\",\n  \"paymentMethod\": \"Credit Card\",\n  \"startDate\": \"{{recentStartDate}}\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -316,23 +374,42 @@
                                 "subscriptions"
                             ]
                         },
-                        "description": "### Create New Subscription\nInitializes a recurring billing plan with renewal date calculations.\n\n#### Allowed Enum Values:\n- **`currency`**: `\"USD\"`, `\"GBP\"`, `\"INR\"`, `\"EUR\"`\n- **`frequency`**: `\"daily\"`, `\"weekly\"`, `\"monthly\"`, `\"yearly\"`\n- **`category`**: `\"Entertainment\"`, `\"Education\"`, `\"Productivity\"`, `\"Health & Fitness\"`, `\"food\"`, `\"Other\"`\n- **`paymentMethod`**: `\"Credit Card\"`, `\"Debit Card\"`, `\"PayPal\"`, `\"Bank Transfer\"`, `\"UPI\"`, `\"Other\"`"
+                        "description": "### Create New Subscription\nCreates an active subscription using a dynamic past `startDate` (`{{recentStartDate}}`) so `renewalDate` is in the future.\n\n#### Allowed Enum Values:\n- **`currency`**: `\"USD\"`, `\"GBP\"`, `\"INR\"`, `\"EUR\"`\n- **`frequency`**: `\"daily\"`, `\"weekly\"`, `\"monthly\"`, `\"yearly\"`\n- **`category`**: `\"Entertainment\"`, `\"Education\"`, `\"Productivity\"`, `\"Health & Fitness\"`, `\"food\"`, `\"Other\"`\n- **`paymentMethod`**: `\"Credit Card\"`, `\"Debit Card\"`, `\"PayPal\"`, `\"Bank Transfer\"`, `\"UPI\"`, `\"Other\"`"
                     }
                 },
                 {
-                    "name": "Get All Subscriptions",
+                    "name": "Get All Subscriptions (Admin Only)",
                     "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "exec": [
+                                    "var adminToken = pm.environment.get('adminToken');",
+                                    "if (adminToken) {",
+                                    "    pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + adminToken });",
+                                    "}"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        },
                         {
                             "listen": "test",
                             "script": {
                                 "exec": [
-                                    "pm.test('Status code is 200 OK', function () {",
-                                    "    pm.response.to.have.status(200);",
-                                    "});",
-                                    "pm.test('Subscription records returned as array', function () {",
-                                    "    var res = pm.response.json();",
-                                    "    pm.expect(res.data).to.be.an('array');",
-                                    "});"
+                                    "var hasAdmin = Boolean(pm.environment.get('adminToken'));",
+                                    "if (hasAdmin) {",
+                                    "    pm.test('Admin receives 200 OK and subscription array', function () {",
+                                    "        pm.response.to.have.status(200);",
+                                    "        var res = pm.response.json();",
+                                    "        pm.expect(res.data).to.be.an('array');",
+                                    "    });",
+                                    "} else {",
+                                    "    pm.test('Standard user receives 403 Forbidden', function () {",
+                                    "        pm.response.to.have.status(403);",
+                                    "        var res = pm.response.json();",
+                                    "        pm.expect(res.success).to.be.false;",
+                                    "    });",
+                                    "}"
                                 ],
                                 "type": "text/javascript"
                             }
@@ -350,7 +427,79 @@
                                 "subscriptions"
                             ]
                         },
-                        "description": "### Fetch All Platform Subscriptions\nLists all active, canceled, or expired subscriptions across the platform."
+                        "description": "### Fetch All Platform Subscriptions (Admin Only)\nReturns `200` when `adminToken` is set, or `403 Forbidden` for standard users."
+                    }
+                },
+                {
+                    "name": "Get User Subscriptions",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status code is 200 OK', function () {",
+                                    "    pm.response.to.have.status(200);",
+                                    "});",
+                                    "pm.test('Returns user subscription array', function () {",
+                                    "    var res = pm.response.json();",
+                                    "    pm.expect(res.data).to.be.an('array');",
+                                    "    pm.expect(res.count).to.be.at.least(1);",
+                                    "});"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/subscriptions/user/{{userId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "subscriptions",
+                                "user",
+                                "{{userId}}"
+                            ]
+                        },
+                        "description": "### List Subscriptions for User\nReturns all subscriptions owned by `{{userId}}` (allowed for owner or admin)."
+                    }
+                },
+                {
+                    "name": "Get Upcoming Renewals",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status code is 200 OK', function () {",
+                                    "    pm.response.to.have.status(200);",
+                                    "});",
+                                    "pm.test('Returns upcoming renewal list', function () {",
+                                    "    var res = pm.response.json();",
+                                    "    pm.expect(res.data).to.be.an('array');",
+                                    "});"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/subscriptions/upcoming-renewals",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "subscriptions",
+                                "upcoming-renewals"
+                            ]
+                        },
+                        "description": "### List Upcoming Renewals\nReturns active subscriptions for the authenticated user renewing within the next 7 days."
                     }
                 },
                 {
@@ -385,11 +534,11 @@
                                 "{{subscriptionId}}"
                             ]
                         },
-                        "description": "### Fetch Single Subscription\nRetrieves full subscription details including renewal date and reminder schedules."
+                        "description": "### Fetch Single Subscription\nRetrieves details for `{{subscriptionId}}`."
                     }
                 },
                 {
-                    "name": "Get Upcoming Renewals",
+                    "name": "Update Subscription",
                     "event": [
                         {
                             "listen": "test",
@@ -397,6 +546,11 @@
                                 "exec": [
                                     "pm.test('Status code is 200 OK', function () {",
                                     "    pm.response.to.have.status(200);",
+                                    "});",
+                                    "pm.test('Price and frequency updated', function () {",
+                                    "    var res = pm.response.json();",
+                                    "    pm.expect(res.data.price).to.eql(2499);",
+                                    "    pm.expect(res.data.frequency).to.eql('monthly');",
                                     "});"
                                 ],
                                 "type": "text/javascript"
@@ -404,19 +558,28 @@
                         }
                     ],
                     "request": {
-                        "method": "GET",
+                        "method": "PUT",
                         "header": [],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"price\": 2499,\n  \"frequency\": \"monthly\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
                         "url": {
-                            "raw": "{{baseUrl}}/subscriptions/upcoming-renewals",
+                            "raw": "{{baseUrl}}/subscriptions/{{subscriptionId}}",
                             "host": [
                                 "{{baseUrl}}"
                             ],
                             "path": [
                                 "subscriptions",
-                                "upcoming-renewals"
+                                "{{subscriptionId}}"
                             ]
                         },
-                        "description": "### List Upcoming Renewals\nReturns subscriptions due for renewal within the scheduled reminder threshold."
+                        "description": "### Update Subscription\nUpdates subscription attributes and recalculates `renewalDate` when `frequency` or `startDate` changes."
                     }
                 },
                 {
@@ -452,7 +615,7 @@
                                 "cancel"
                             ]
                         },
-                        "description": "### Cancel Active Subscription\nTransitions subscription state to `canceled` without deleting historic billing data."
+                        "description": "### Cancel Active Subscription\nTransitions an active subscription state to `canceled`."
                     }
                 },
                 {
@@ -483,7 +646,85 @@
                                 "{{subscriptionId}}"
                             ]
                         },
-                        "description": "### Delete Subscription Record\nPermanently removes a subscription from the database."
+                        "description": "### Delete Subscription Record\nPermanently removes `{{subscriptionId}}` from the database."
+                    }
+                }
+            ]
+        },
+        {
+            "name": "04 - Cleanup & Sign Out",
+            "description": "Account cleanup and session termination (runs last).",
+            "item": [
+                {
+                    "name": "Delete User Account (Cleanup)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status code is 200 OK', function () {",
+                                    "    pm.response.to.have.status(200);",
+                                    "});",
+                                    "pm.test('Confirmation message returned', function () {",
+                                    "    var res = pm.response.json();",
+                                    "    pm.expect(res.success).to.be.true;",
+                                    "});"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "DELETE",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/users/{{userId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "users",
+                                "{{userId}}"
+                            ]
+                        },
+                        "description": "### Delete User Account\nDeletes `{{userId}}` and cascades deletion to all associated subscriptions."
+                    }
+                },
+                {
+                    "name": "Sign Out",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status code is 200 OK', function () {",
+                                    "    pm.response.to.have.status(200);",
+                                    "});",
+                                    "pm.environment.unset('authToken');",
+                                    "pm.environment.unset('userId');",
+                                    "pm.environment.unset('subscriptionId');"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/auth/sign-out",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "sign-out"
+                            ]
+                        },
+                        "description": "### Terminate User Session\nClears the `token` cookie and resets local Postman session variables."
                     }
                 }
             ]
