@@ -3,6 +3,12 @@
     "name": "Subscription Tracker (Local)",
     "values": [
         {
+            "key": "rootUrl",
+            "value": "http://localhost:5400",
+            "type": "default",
+            "enabled": true
+        },
+        {
             "key": "baseUrl",
             "value": "http://localhost:5400/api/v1",
             "type": "default",
@@ -15,13 +21,37 @@
             "enabled": true
         },
         {
+            "key": "adminToken",
+            "value": "",
+            "type": "secret",
+            "enabled": true
+        },
+        {
             "key": "userId",
             "value": "",
             "type": "default",
             "enabled": true
         },
         {
+            "key": "userEmail",
+            "value": "",
+            "type": "default",
+            "enabled": true
+        },
+        {
+            "key": "userPassword",
+            "value": "SecurePass@2026",
+            "type": "secret",
+            "enabled": true
+        },
+        {
             "key": "subscriptionId",
+            "value": "",
+            "type": "default",
+            "enabled": true
+        },
+        {
+            "key": "recentStartDate",
             "value": "",
             "type": "default",
             "enabled": true

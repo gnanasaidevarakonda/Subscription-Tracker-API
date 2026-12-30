@@ -118,12 +118,19 @@ Run the entire application along with MongoDB in isolated containers with **one 
 git clone https://github.com/gnanasaidevarakonda/Subscription-Tracker-API.git
 cd Subscription-Tracker-API
 
-# Spin up both API and MongoDB
+# Create your local environment file and replace the example secrets
+cp .env.example .env
+
+# Spin up the API, MongoDB, and Mongo Express database browser
 docker compose up --build
 ```
 
+If you already have a `.env` file, keep it and add or update the `MONGO_EXPRESS_*` settings from `.env.example` instead of overwriting it.
+
 The API will automatically connect to MongoDB and start listening at:
 👉 **`http://localhost:5400`**
+
+Open the Mongo Express database browser at **`http://localhost:8081`** and sign in with `MONGO_EXPRESS_USER` and `MONGO_EXPRESS_PASSWORD` from your local `.env` file. Change both example credentials before starting the services. The browser UI and MongoDB host port are bound to your local machine only; do not expose them publicly.
 
 To stop the containers:
 ```bash
